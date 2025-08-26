@@ -1,19 +1,45 @@
-import React, { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import ImageManager from './ImageManager';
 import DOMPurify from 'dompurify';
 
-const SimpleEditor = ({ value, onChange }) => {
-  const editorRef = useRef(null);
+interface SimpleEditorProps {
+  value: string;
+  onChange: (newHtml: string) => void;
+  currentFileName?: string;
+  onFileNameChange?: (fileName: string) => void;
+}
+
+const SimpleEditor = ({ value, onChange, currentFileName, onFileNameChange }: SimpleEditorProps) => {
+  const editorRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const lastValueRef = useRef(value);
+  const [fileName, setFileName] = useState(currentFileName || 'Untitled Document');
+  
+  // Update internal fileName when currentFileName prop changes
+  useEffect(() => {
+    if (currentFileName) {
+      console.log('currentFileName prop changed to:', currentFileName);
+      setFileName(currentFileName);
+    }
+  }, [currentFileName]);
+
+  // Log when fileName state changes
+  useEffect(() => {
+    console.log('fileName state updated to:', fileName);
+  }, [fileName]);
 
   // Initialize the editor content
   useEffect(() => {
     if (editorRef.current) {
-      // Sanitize the initial value before rendering
-      const sanitizedValue = value ? DOMPurify.sanitize(value) : '';
-      // Render HTML content properly in the editor, ensuring left alignment
-      editorRef.current.innerHTML = sanitizedValue || '<p style="text-align: left;">Start typing here...</p>';
+      // Only show placeholder if value is empty
+      if (!value) {
+        // Create a placeholder that will be cleared on first input
+        editorRef.current.innerHTML = '<p style="text-align: left; color: #6c757d; font-style: italic;">Start typing here...</p>';
+      } else {
+        // Sanitize the initial value before rendering
+        const sanitizedValue = DOMPurify.sanitize(value);
+        editorRef.current.innerHTML = sanitizedValue;
+      }
       lastValueRef.current = value;
       
       // Position cursor at the start of the content
@@ -30,8 +56,10 @@ const SimpleEditor = ({ value, onChange }) => {
             range.setStart(editorRef.current, 0);
           }
           range.collapse(true);
-          selection.removeAllRanges();
-          selection.addRange(range);
+          if (selection) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
           editorRef.current.focus();
         }
       }, 0);
@@ -59,6 +87,13 @@ const SimpleEditor = ({ value, onChange }) => {
     const newHtml = editorRef.current?.innerHTML || '';
     lastValueRef.current = newHtml;
     onChange(newHtml);
+    
+    // Remove the placeholder text if it's present and user starts typing
+    if (editorRef.current && 
+        (editorRef.current.innerHTML === '<p style="text-align: left; color: #6c757d; font-style: italic;">Start typing here...</p>' ||
+         editorRef.current.innerHTML === '<p style="text-align: left;">Start typing here...</p>')) {
+      editorRef.current.innerHTML = '';
+    }
   };
 
   const handleFocus = () => {
@@ -70,26 +105,28 @@ const SimpleEditor = ({ value, onChange }) => {
   };
 
   // Function to apply formatting
-  const applyFormat = (command, value = null) => {
-    document.execCommand(command, false, value);
-    editorRef.current.focus();
+  const applyFormat = (command: string, value: string | null = null) => {
+    document.execCommand(command, false, value || undefined);
+    editorRef.current?.focus();
     handleInput(); // Trigger input to update the state
   };
 
   // Function to change font family
-  const changeFontFamily = (fontFamily) => {
+  const changeFontFamily = (fontFamily: string) => {
     if (editorRef.current) {
       editorRef.current.style.fontFamily = fontFamily;
+      editorRef.current.focus();
+      handleInput();
     }
   };
 
   // Function to change font size
-  const changeFontSize = (fontSize) => {
+  const changeFontSize = (fontSize: string) => {
     applyFormat('fontSize', fontSize);
   };
 
   // Function to change text color
-  const changeTextColor = (color) => {
+  const changeTextColor = (color: string) => {
     applyFormat('foreColor', color);
   };
 
@@ -106,8 +143,10 @@ const SimpleEditor = ({ value, onChange }) => {
       const selection = window.getSelection();
       range.setStart(newParagraph, 0);
       range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
+      if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
       
       // Focus the editor
       editorRef.current.focus();
@@ -115,7 +154,31 @@ const SimpleEditor = ({ value, onChange }) => {
   };
 
   // Function to download content as HTML file
-  const downloadAsHtml = (content) => {
+  const downloadAsHtml = async (content: string, saveAsNew: boolean = false) => {
+    console.log('downloadAsHtml called with saveAsNew:', saveAsNew, 'current fileName:', fileName);
+    
+    let downloadFileName = fileName;
+    
+    // If saving as new or file is untitled, ask for a file name
+    if (saveAsNew || fileName === 'Untitled Document') {
+      const userFileName = prompt('Enter file name:', 'document.html');
+      if (userFileName === null) {
+        // User cancelled the prompt
+        return;
+      }
+      downloadFileName = userFileName || 'document.html';
+      
+      // Update the file name display
+      setFileName(downloadFileName);
+      console.log('setFileName called with:', downloadFileName);
+      
+      // Notify parent component of the file name change
+      if (onFileNameChange) {
+        console.log('Calling onFileNameChange with:', downloadFileName);
+        onFileNameChange(downloadFileName);
+      }
+    }
+    
     // Create a Blob with the HTML content
     const blob = new Blob([content], { type: 'text/html' });
     
@@ -125,7 +188,9 @@ const SimpleEditor = ({ value, onChange }) => {
     // Create a temporary anchor element to trigger the download
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'document.html'; // Default filename
+    a.download = downloadFileName;
+    console.log('Saving with filename:', downloadFileName);
+    
     document.body.appendChild(a);
     a.click();
     
@@ -187,6 +252,21 @@ const SimpleEditor = ({ value, onChange }) => {
           <option value="'Courier New', monospace">Courier New</option>
           <option value="Helvetica, sans-serif">Helvetica</option>
           <option value="Verdana, sans-serif">Verdana</option>
+        </select>
+
+        {/* Heading selector */}
+        <select 
+          onChange={(e) => applyFormat('formatBlock', e.target.value)}
+          style={{ padding: '0.25rem', marginLeft: '1rem' }}
+          defaultValue="p"
+        >
+          <option value="p">Paragraph</option>
+          <option value="h1">Heading 1</option>
+          <option value="h2">Heading 2</option>
+          <option value="h3">Heading 3</option>
+          <option value="h4">Heading 4</option>
+          <option value="h5">Heading 5</option>
+          <option value="h6">Heading 6</option>
         </select>
 
         {/* Font size selector */}
@@ -278,8 +358,8 @@ const SimpleEditor = ({ value, onChange }) => {
           onClick={() => {
             // Get the current content from the editor
             const content = editorRef.current?.innerHTML || '';
-            // Trigger download
-            downloadAsHtml(content);
+            // Trigger download with current file name
+            downloadAsHtml(content, false);
           }}
           style={{ 
             padding: '0.25rem 0.5rem', 
@@ -290,9 +370,99 @@ const SimpleEditor = ({ value, onChange }) => {
             borderRadius: '4px',
             cursor: 'pointer'
           }}
-          title="Save as HTML file"
+          title="Save HTML file"
         >
           💾 Save
+        </button>
+
+        {/* Save As Button */}
+        <button 
+          type="button" 
+          onClick={() => {
+            // Get the current content from the editor
+            const content = editorRef.current?.innerHTML || '';
+            // Always use default filename for Save As
+            downloadAsHtml(content, true);
+          }}
+          style={{ 
+            padding: '0.25rem 0.5rem', 
+            backgroundColor: '#6c757d',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer'
+          }}
+          title="Save as new HTML file"
+        >
+          💾 Save As
+        </button>
+
+        {/* File name display */}
+        <span 
+          key={fileName} // Force re-render when fileName changes
+          style={{ 
+            marginLeft: '1rem',
+            padding: '0.25rem 0.5rem',
+            backgroundColor: '#f8f9fa',
+            border: '1px solid #dee2e6',
+            borderRadius: '4px',
+            fontSize: '0.9rem',
+            color: '#495057'
+          }}
+        >
+          📄 {fileName.endsWith('.html') ? fileName : `${fileName}.html`}
+        </span>
+
+        {/* Open File Button */}
+        <button 
+          type="button" 
+          onClick={() => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.html,.txt';
+            input.onchange = (e) => {
+              const target = e.target as HTMLInputElement;
+              const file = target.files?.[0];
+              if (file) {
+                // Update the file name display
+                setFileName(file.name);
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                  const result = (event.target as FileReader)?.result;
+                  if (typeof result === 'string') {
+                    // Parse the HTML and extract only the body content
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(result, 'text/html');
+                    const bodyContent = doc.body.innerHTML;
+                    
+                    // Sanitize the imported content
+                    const sanitizedContent = DOMPurify.sanitize(bodyContent);
+                    
+                    // Set the editor content
+                    if (editorRef.current) {
+                      editorRef.current.innerHTML = sanitizedContent;
+                      handleInput();
+                    }
+                  }
+                };
+                reader.readAsText(file);
+              }
+            };
+            input.click();
+          }}
+          style={{ 
+            padding: '0.25rem 0.5rem', 
+            marginLeft: '1rem',
+            backgroundColor: '#17a2b8',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer'
+          }}
+          title="Open HTML file"
+        >
+          📂 Open
         </button>
 
         {/* Image Manager */}

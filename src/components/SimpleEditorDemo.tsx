@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import SimpleEditor from './SimpleEditor';
 import DOMPurify from 'dompurify';
 
@@ -10,7 +10,7 @@ const SimpleEditorDemo = () => {
     return savedContent || '';
   });
   // Track last save time
-  const [lastSaveTime, setLastSaveTime] = useState(null);
+  const [lastSaveTime, setLastSaveTime] = useState<Date | null>(null);
   // Use a ref to track the latest content for auto-saving
   const latestContentRef = useRef('');
   // Track if we're currently saving
@@ -22,7 +22,7 @@ const SimpleEditorDemo = () => {
   }, []);
 
   // Function to handle changes from the editor
-  const handleEditorChange = useCallback((newHtml) => {
+  const handleEditorChange = useCallback((newHtml: string) => {
     setEditorContent(newHtml);
     latestContentRef.current = newHtml;
     
@@ -31,15 +31,15 @@ const SimpleEditorDemo = () => {
   }, []);
 
   // Auto-save function (debounced to prevent too many saves)
-  const autoSaveTimeoutRef = useRef(null);
-  const autoSaveContent = useCallback((content) => {
+  const autoSaveTimeoutRef = useRef<number | null>(null);
+  const autoSaveContent = useCallback((content: string) => {
     // Clear any existing timeout
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
     }
     
     // Set a new timeout to save after 2 seconds of inactivity
-    autoSaveTimeoutRef.current = setTimeout(() => {
+    autoSaveTimeoutRef.current = window.setTimeout(() => {
       performSave(content, true);
     }, 2000);
   }, []);
@@ -54,7 +54,7 @@ const SimpleEditorDemo = () => {
   }, []);
 
   // Perform the actual save operation
-  const performSave = useCallback(async (content, isAutoSave) => {
+  const performSave = useCallback(async (content: string, isAutoSave: boolean) => {
     // Prevent multiple simultaneous saves
     if (isSavingRef.current) return;
     
@@ -99,7 +99,7 @@ const SimpleEditorDemo = () => {
           borderRadius: '4px',
           border: '1px solid #c3e6cb'
         }}>
-          Last saved: {lastSaveTime.toLocaleTimeString()}
+          Last saved: {lastSaveTime?.toLocaleTimeString()}
         </div>
       )}
 

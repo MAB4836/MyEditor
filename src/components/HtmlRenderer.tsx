@@ -1,7 +1,11 @@
-import React from 'react';
 import DOMPurify from 'dompurify';
 
-const HtmlRenderer = ({ htmlContent, style = {} }) => {
+interface HtmlRendererProps {
+  htmlContent: string;
+  style?: React.CSSProperties;
+}
+
+const HtmlRenderer = ({ htmlContent, style = {} }: HtmlRendererProps) => {
   // Sanitize and render HTML content
   const renderHtml = () => {
     if (!htmlContent) return '';

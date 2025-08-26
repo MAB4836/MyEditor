@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calming Hello World</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #96c93d);
+            background-size: 400% 400%;
+            animation: backgroundMovement 15s ease infinite;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 10%, transparent 30%);
+            animation: rotateHue 20s linear infinite;
+        }
+
+        .greeting {
+            font-family: 'Arial', sans-serif;
+            font-size: 4rem;
+            opacity: 0;
+            animation: 
+                fadeIn 3s ease-out forwards,
+                colorChange 8s linear infinite,
+                float 4s ease-in-out infinite;
+            cursor: default;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 1;
+            transition: all 0.3s ease;
+        }
+
+        .greeting:hover {
+            transform: scale(1.1) rotate(3deg);
+            filter: brightness(1.2);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes backgroundMovement {
+            0% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        @keyframes rotateHue {
+            from {
+                transform: rotate(0deg);
+                filter: hue-rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+                filter: hue-rotate(360deg);
+            }
+        }
+
+        @keyframes colorChange {
+            0% { color: #ff6b6b; }
+            25% { color: #4ecdc4; }
+            50% { color: #45b7d1; }
+            75% { color: #96c93d; }
+            100% { color: #ff6b6b; }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body {
+                background: linear-gradient(45deg, #2c3e50, #3498db, #9b59b6, #1abc9c);
+            }
+            .greeting {
+                text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="greeting">Hello World</div>
+</body>
+</html>
